@@ -19,7 +19,7 @@ if 'borrowSideLinkOutput' not in s:
     void releaseSideLinkOutput()
     {
         if (!sideLinkOwnsOutput) return;
-        if (audioOut) audioOut->stop();
+        if (audioOut) { audioOut->stop(); audioOut->SetGain(0.2); }
         sideLinkOwnsOutput = false;
         setCPUFast(false);
     }

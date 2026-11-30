@@ -6,6 +6,7 @@
 #include <cstring>
 #include <cstdio>
 #if HAS_WIFI && defined(HAS_I2S)
+#include "main.h"
 #include "AudioThread.h"
 #include "AudioFileSourceHTTPStream.h"
 #include "AudioFileSourceBuffer.h"
