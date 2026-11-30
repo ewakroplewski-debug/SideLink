@@ -62,6 +62,10 @@ void finish(bool commit) {
     const bool recording=activity==Activity::Record;
     if(installed) {i2s_driver_uninstall(Port);installed=false;}
     enabled=false;
+    activity=Activity::Idle;
+    if(leased&&audioThread) {sidelinkAudioCodec(false);audioThread->releaseSideLinkOutput();}
+    leased=false;
+    // Release the audio lease before filesystem methods can allocate or throw.
     bool good=true;
     if(file) {
         if(recording&&commit) {
@@ -75,9 +79,7 @@ void finish(bool commit) {
         else state="Recording discarded";
         if(!commit||!good||!bytes)FSCom.remove(temporary);
     }
-    activity=Activity::Idle;
-    if(leased&&audioThread) {sidelinkAudioCodec(false);audioThread->releaseSideLinkOutput();}
-    leased=false;
+
 }
 void begin(bool record) {
     paths();
