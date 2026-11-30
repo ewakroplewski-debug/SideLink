@@ -4,9 +4,11 @@ A retro pocket-computer interface for the **M5Stack Cardputer ADV + Cap LoRa-126
 
 ![Approved startup artwork](docs/startup-approved.png)
 
-**v0.3 review branch:** the approved artwork is encoded directly in flash for the
-240×135 screen. Build and memory results for this branch are recorded in
-VALIDATION.txt and in the pull request checks. Hardware testing is still needed.
+**v0.3 review build passed:** production compilation, host/app tests, memory
+limits and packaging succeeded in [this build](https://github.com/ewakroplewski-debug/SideLink/actions/runs/46450349316).
+The update is in [PR #1](https://github.com/ewakroplewski-debug/SideLink/pull/1),
+with the approved artwork encoded directly in flash for the 240×135 screen.
+Hardware testing is still needed. Nothing has been merged or flashed.
 
 ## Previous v0.2 firmware download
 
