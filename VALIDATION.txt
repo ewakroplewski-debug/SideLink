@@ -6,7 +6,7 @@ PASSED
 - New actual theme helper compilation with C++17 and AddressSanitizer/UBSan:
   left/right bounds, short/long bubbles, selected outlines, RGB332 distinction.
 - Exact unchanged-code checks for sendTextPacket, sendMessage, sendChannel,
-  sendReaction, handleFromRadio and handleKey.
+  sendReaction and handleFromRadio. Navigation is extended in v0.2.
 - Eight firmware packager tests: merged offsets, chip IDs, custom marker,
   font validity, partition mismatch, overlap and truncation rejection.
 - Supplied stock binary inspected: ESP32-S3 headers and partition layout agree
@@ -21,7 +21,7 @@ runs under ptrace. Address and undefined-behavior sanitizers remained enabled.
 COMPLETED ONLINE
 - Production ESP32-S3 cross-compilation: success.
 - Application, static DRAM and IRAM budgets: passed.
-- Workflow run 46340713232: success.
+- Workflow run 46346018588: success.
 - Downloaded archive digest, ZIP integrity, source hashes and firmware digest verified.
 
 NOT COMPLETED
@@ -31,3 +31,14 @@ The initial local dependency download was blocked. GitHub Actions subsequently
 compiled the custom firmware successfully. The source package itself contains
 no binaries; download the compiled artifact from the successful workflow run.
 The original stock binaries were not repackaged as custom firmware.
+
+V0.2 UPGRADE
+- Two-page icon desktop, dedicated channels, GPS/status, Wi-Fi/MQTT/BLE,
+  experimental MP3 streaming and stopwatch compiled successfully.
+- Home navigation helpers and all 12 actual icon assets passed host checks.
+- Actual new page-dispatch methods exercised with host mocks: channel selection,
+  GPS setting entry, Wi-Fi/MQTT routing, paused-BLE switch, radio controls and stopwatch.
+- Send/receive/reaction packet functions match upstream; input navigation intentionally changes.
+- Application 2,344,560 / 3,000,000 bytes; static DRAM 179,676 / 188,416;
+  IRAM 93,818 / 105,000. All configured regression budgets passed.
+- Runtime MP3/speaker, GPS reception, BLE switching and RF behaviour need device testing.
