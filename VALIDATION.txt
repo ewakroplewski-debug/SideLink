@@ -1,44 +1,21 @@
-SideLink Meshtastic customization — validation status
+SideLink v0.3 review branch validation
 
-PASSED
-- Original scripts/test-host.sh: C++ AddressSanitizer/UBSan hardening and profile
-  tests, production UI behavior, Latin/Unicode provenance, rendering and wrapping.
-- New actual theme helper compilation with C++17 and AddressSanitizer/UBSan:
-  left/right bounds, short/long bubbles, selected outlines, RGB332 distinction.
-- Exact unchanged-code checks for sendTextPacket, sendMessage, sendChannel,
-  sendReaction and handleFromRadio. Navigation is extended in v0.2.
-- Eight firmware packager tests: merged offsets, chip IDs, custom marker,
-  font validity, partition mismatch, overlap and truncation rejection.
-- Supplied stock binary inspected: ESP32-S3 headers and partition layout agree
-  with merger expectations; merger correctly rejects its uncustomized application.
-- Source patcher applies to exact uploaded source; rejects mismatched/repeated apply.
-- Python syntax and workflow YAML parsing.
+Local checks:
+- Packet send, channel send, reactions and FromRadio handler match pinned upstream exactly.
+- Theme geometry and RGB332 contrast checks: passed.
+- Calculator precedence, errors, unary signs and bounded recursion: passed.
+- Calendar leap years and weekday offsets: passed.
+- Space Shooter movement, hits, game over and restart: passed.
+- Startup run decode covers exactly 240 x 135 pixels; flash payload 8,342 bytes.
+- Existing eight firmware packager tests: passed.
+- Upstream profile fault and production UI behavior tests: passed locally.
+- Local ASan/UBSan uses ASAN_OPTIONS=detect_leaks=0 because this workspace runs
+  under ptrace. CI runs the normal unmodified sanitizer settings.
 
-LOCAL LIMITATION
-Leak detection was disabled for host sanitizer execution because this environment
-runs under ptrace. Address and undefined-behavior sanitizers remained enabled.
+Production compilation and linker memory checks: awaiting PR GitHub Actions.
+Limits unchanged: app_flash=3,000,000; dram_static=188,416; iram=105,000 bytes.
 
-COMPLETED ONLINE
-- Production ESP32-S3 cross-compilation: success.
-- Application, static DRAM and IRAM budgets: passed.
-- Workflow run 46346018588: success.
-- Downloaded archive digest, ZIP integrity, source hashes and firmware digest verified.
-
-NOT COMPLETED
-- Physical Cardputer, keyboard, screen, LoRa, encrypted-DM or RF testing.
-
-The initial local dependency download was blocked. GitHub Actions subsequently
-compiled the custom firmware successfully. The source package itself contains
-no binaries; download the compiled artifact from the successful workflow run.
-The original stock binaries were not repackaged as custom firmware.
-
-V0.2 UPGRADE
-- Two-page icon desktop, dedicated channels, GPS/status, Wi-Fi/MQTT/BLE,
-  experimental MP3 streaming and stopwatch compiled successfully.
-- Home navigation helpers and all 12 actual icon assets passed host checks.
-- Actual new page-dispatch methods exercised with host mocks: channel selection,
-  GPS setting entry, Wi-Fi/MQTT routing, paused-BLE switch, radio controls and stopwatch.
-- Send/receive/reaction packet functions match upstream; input navigation intentionally changes.
-- Application 2,344,560 / 3,000,000 bytes; static DRAM 179,676 / 188,416;
-  IRAM 93,818 / 105,000. All configured regression budgets passed.
-- Runtime MP3/speaker, GPS reception, BLE switching and RF behaviour need device testing.
+Hardware tests pending: ES8311 record/playback and levels, notification recovery,
+public and encrypted DM traffic, mesh RX during audio/game, runtime heap headroom,
+GPS fix, Bluetooth/Wi-Fi/MQTT, persistence and sudden-power-loss behavior.
+No device was flashed; no merge or release publication was performed.

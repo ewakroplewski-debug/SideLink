@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AdvDisplay.h"
+#include "SideLinkApps.h"
 #include "AdvExtDisplay.h"
 #include "AdvKeyboard.h"
 #include "concurrency/OSThread.h"
@@ -59,7 +60,7 @@ class AdvUI : public concurrency::OSThread
         MODE_BLELINK, // companion: link status (connecting/pairing/connected)
         MODE_BTPIN,   // local: show the PIN a pairing phone must enter (we ARE the node)
         MODE_INPUTHELP,
-        MODE_HOME, MODE_CHANNELS, MODE_GPS, MODE_STATUS, MODE_BLUETOOTH, MODE_RADIO, MODE_STOPWATCH, MODE_QUICKHELP
+        MODE_HOME, MODE_CHANNELS, MODE_GPS, MODE_STATUS, MODE_BLUETOOTH, MODE_VOICE, MODE_STOPWATCH, MODE_QUICKHELP, MODE_POCKET
     };
 
     struct Conv {         // a recent conversation (a channel or a node DM)
@@ -98,11 +99,12 @@ class AdvUI : public concurrency::OSThread
     void drawGps();
     void drawStatus();
     void drawBluetooth();
-    void drawRadio();
+    void drawVoice();
     void drawStopwatch();
     void drawQuickHelp();
     void openHomeItem(int item);
     bool handleSideLinkKey(unsigned char c);
+    PocketApp pocketApp = PocketApp::Notes;
     uint8_t homeSel = 0;
     uint8_t quickHelpPage = 0;
     bool watchRunning = false;
@@ -259,3 +261,4 @@ void advuiFavouriteChanged(uint32_t nodeNum, bool favourite); // NodeDB/phone wr
 bool advuiRestoreFavourite(uint32_t nodeNum, bool current); // reconcile discovered nodes after profile load
 
 } // namespace advui
+

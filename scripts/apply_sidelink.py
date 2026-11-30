@@ -18,7 +18,8 @@ def main():
     if hashlib.sha256(before).hexdigest() != info['original_ui_sha256']:
         raise SystemExit('Upstream UI differs from the reviewed version; no files changed.')
     (a.root / '.sidelink-original-ui.cpp').write_bytes(before)
-    for name in ('AdvUI.cpp','AdvUI.h','SideLinkTheme.h','SideLinkRadio.h','SideLinkRadio.cpp'):
+    for name in ('AdvUI.cpp','AdvUI.h','SideLinkTheme.h','SideLinkStartup.h',
+                 'SideLinkApps.h','SideLinkApps.cpp','SideLinkTools.h','SideLinkVoice.h','SideLinkVoice.cpp'):
         shutil.copy2(kit / 'custom' / name, target / name)
     shutil.copy2(kit / 'scripts/sidelink_audio_patch.py', a.root / 'scripts/sidelink_audio_patch.py')
     sync = a.root / 'scripts/sync-overlay.sh'
@@ -30,3 +31,4 @@ def main():
 
 if __name__ == '__main__':
     main()
+

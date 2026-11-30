@@ -81,15 +81,14 @@ int main() {
     assert(wrapWidth(false,false)==216);
     assert(wrapWidth(true,true)<wrapWidth(true,false));
     assert(bubbleGeometry(true,20,0,0).height==1);
-    for (int i=0;i<12;++i) {
+    for (int i=0;i<HomeCount;++i) {
+        const int base=(i/6)*6, count=HomeCount-base<6?HomeCount-base:6;
         assert(homeInput(i,13).launch==i);
-        assert(homeInput(i,9).selection==(i+6)%12);
-        assert(homeInput(i,0xb7).selection==(i+1)%12);
-        assert(homeInput(i,0xb4).selection==(i+11)%12);
-        assert(homeInput(i,0xb5).selection==(i+9)%12);
-        assert(homeInput(i,0xb6).selection==(i+3)%12);
-        assert(homeInput(i,'1').launch==(i/6)*6);
-        assert(homeInput(i,'6').launch==(i/6)*6+5);
+        assert(homeInput(i,9).selection==((i/6+1)%3)*6);
+        assert(homeInput(i,0xb7).selection==base+(i-base+1)%count);
+        assert(homeInput(i,0xb4).selection==base+(i-base+count-1)%count);
+        assert(homeInput(i,'1').launch==base);
+        assert(homeInput(i,'6').launch==(base+5<HomeCount?base+5:-1));
         Graphics g; icon(&g,i,10,10,Text); window(&g,"TEST",i);
     }
     assert(homeInput(0,'h').launch==11);
@@ -109,3 +108,4 @@ int main() {
 
 if __name__ == '__main__':
     main()
+

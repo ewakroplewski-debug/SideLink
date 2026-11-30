@@ -2,7 +2,8 @@
   "repository": "anton-vinogradov/meshtastic-adv",
   "commit": "18f720adf18ce355b9dc2260b7364b63b8339e5f",
   "engine": "pinned firmware submodule of that commit",
-  "version": "v0.2.0-sidelink",
+  "version": "v0.3.0-sidelink",
   "original_ui_sha256": "e8c67133eb1973ba4f600398d115ac0d1cc7b67c25b2a8fdfb031715a2e9cdcc",
   "status": "source customization; not yet firmware-compiled or hardware-tested"
 }
+
