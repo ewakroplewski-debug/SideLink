@@ -1,0 +1,28 @@
+SideLink Meshtastic customization — validation status
+
+PASSED
+- Original scripts/test-host.sh: C++ AddressSanitizer/UBSan hardening and profile
+  tests, production UI behavior, Latin/Unicode provenance, rendering and wrapping.
+- New actual theme helper compilation with C++17 and AddressSanitizer/UBSan:
+  left/right bounds, short/long bubbles, selected outlines, RGB332 distinction.
+- Exact unchanged-code checks for sendTextPacket, sendMessage, sendChannel,
+  sendReaction, handleFromRadio and handleKey.
+- Eight firmware packager tests: merged offsets, chip IDs, custom marker,
+  font validity, partition mismatch, overlap and truncation rejection.
+- Supplied stock binary inspected: ESP32-S3 headers and partition layout agree
+  with merger expectations; merger correctly rejects its uncustomized application.
+- Source patcher applies to exact uploaded source; rejects mismatched/repeated apply.
+- Python syntax and workflow YAML parsing.
+
+LOCAL LIMITATION
+Leak detection was disabled for host sanitizer execution because this environment
+runs under ptrace. Address and undefined-behavior sanitizers remained enabled.
+
+NOT COMPLETED
+- ESP32-S3 cross-compilation and linker memory-budget checks.
+- Successful online workflow run.
+- Physical Cardputer, keyboard, screen, LoRa, encrypted-DM or RF testing.
+
+The local GitHub dependency fetch returned HTTP 403. PlatformIO and the upstream
+engine/compiler dependencies are not present here. No custom flashable binary
+is included. The original stock binaries are intentionally excluded.

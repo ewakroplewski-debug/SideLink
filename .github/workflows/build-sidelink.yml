@@ -1,0 +1,72 @@
+name: Build SideLink for Cardputer ADV
+
+'on':
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'custom/**'
+      - 'scripts/**'
+      - 'UPSTREAM.json'
+      - '.github/workflows/build-sidelink.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  custom-firmware:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out your SideLink customization
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Check out the exact reviewed Meshtastic ADV source and engine
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: anton-vinogradov/meshtastic-adv
+          ref: 18f720adf18ce355b9dc2260b7364b63b8339e5f
+          path: upstream
+          submodules: recursive
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.11'
+      - name: Apply the SideLink screen customization
+        run: python scripts/apply_sidelink.py --root upstream
+      - name: Test rendering helpers and unchanged messaging handlers
+        run: |
+          python scripts/check_sidelink.py --root upstream --original upstream/.sidelink-original-ui.cpp
+          bash upstream/scripts/test-host.sh
+          python scripts/test_packager.py
+      - name: Cache compiler packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.platformio
+            ~/.cache/pip
+          key: sidelink-${{ runner.os }}-${{ hashFiles('upstream/requirements/platformio.txt', 'upstream/hil/requirements.txt', 'upstream/firmware/platformio.ini', 'upstream/overlay/variants/**/platformio.ini') }}
+      - name: Install the upstream pinned build dependencies
+        run: |
+          python -m pip install --require-hashes --no-deps -r upstream/requirements/pip.txt
+          python -m pip install --require-hashes -r upstream/hil/requirements.txt
+          python -m pip install --require-hashes --no-deps -r upstream/requirements/platformio.txt
+      - name: Build the production firmware (not the hardware-test image)
+        working-directory: upstream
+        run: GITHUB_REF_NAME=v0.1.0-sidelink python scripts/hil.py build-release
+      - name: Check flash and memory budgets
+        run: python upstream/scripts/check-size.py upstream/firmware/.pio/build/m5stack-cardputer-adv-advui
+      - name: Package custom firmware with Unicode font
+        run: python scripts/package_sidelink.py --root upstream --out dist
+      - name: Save the buildable source alongside the firmware
+        run: |
+          mkdir -p dist/build-source
+          cp -R custom scripts UPSTREAM.json LICENSE dist/build-source/
+          cp .github/workflows/build-sidelink.yml dist/build-source/build-sidelink.yml
+      - name: Upload your firmware download
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: SideLink-Cardputer-ADV-Firmware
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
