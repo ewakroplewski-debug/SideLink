@@ -1,12 +1,16 @@
 # SideLink
 
-A retro pocket-computer interface for the **M5Stack Cardputer ADV + Cap LoRa-1262**: an icon desktop, pink/cyan/green colors, message bubbles, GPS, connection controls and experimental Wi-Fi radio.
+A retro pocket-computer interface for the **M5Stack Cardputer ADV + Cap LoRa-1262**: an icon desktop, neon cyan/purple/yellow/pink/green colors, message bubbles, GPS, connection controls Voice Memos, Notes, Calculator, Calendar and Space Shooter.
 
-![Two-page home layout preview; sample status, not a device capture](docs/home-layout.svg)
+![Approved startup artwork](docs/startup-approved.png)
 
-**The v0.2 custom firmware build succeeded.** Compilation, host tests, flash/RAM limits and packaging checks passed. The downloaded archive and firmware checksums were also verified. Physical Cardputer and radio testing remain to be done.
+**v0.3 review build passed:** production compilation, host/app tests, memory
+limits and packaging succeeded in [this build](https://github.com/ewakroplewski-debug/SideLink/actions/runs/46450349316).
+The update is in [PR #1](https://github.com/ewakroplewski-debug/SideLink/pull/1),
+with the approved artwork encoded directly in flash for the 240×135 screen.
+Hardware testing is still needed. Nothing has been merged or flashed.
 
-## Download your firmware
+## Previous v0.2 firmware download
 
 1. Open [the successful build](https://github.com/ewakroplewski-debug/SideLink/actions/runs/46346018588).
 2. Sign in to GitHub if prompted.
@@ -50,18 +54,18 @@ Use this as **full firmware at address `0x0`**, not an M5Launcher app/OTA-slot i
 
 Both conversations run on Meshtastic. Other radios use normal compatible Meshtastic firmware and do not need this theme. Generic raw-LoRa devices do not automatically share this protocol.
 
-## Retro desktop and controls
+## Retro desktop and controls (v0.3)
 
-The device now boots to an icon desktop. **Tab switches between its two pages**; **1–6 opens the corresponding app** on the current page. The arrow-marked keys move selection; Enter opens it. Esc returns to the desktop from Chats, Nodes and the device pages. Hold Esc for Settings.
+The device now boots to an icon desktop. **Tab cycles through its three pages**; **1–6 opens the corresponding app** on the current page. The arrow-marked keys move selection; Enter opens it. Esc returns to the desktop from Chats, Nodes and the device pages. Hold Esc for Settings.
 
-| Number | Home page 1 | Home page 2 |
-|---|---|---|
-| 1 | Chats | MQTT |
-| 2 | Channels | Bluetooth |
-| 3 | Nodes | Web Radio |
-| 4 | GPS | Stopwatch |
-| 5 | Battery / Radio Status | Settings |
-| 6 | Wi-Fi | Help |
+| Number | Home page 1 | Home page 2 | Home page 3 |
+|---|---|---|---|
+| 1 | Chats | MQTT | Notes |
+| 2 | Channels | Bluetooth | Calculator |
+| 3 | Nodes | Voice Memos | Calendar |
+| 4 | GPS | Stopwatch | Space Shooter |
+| 5 | Battery / Radio Status | Settings | — |
+| 6 | Wi-Fi | Help | — |
 
 **Chats** is message history and can be empty. **Channels** opens configured public/group channels even before messages arrive. **Nodes** lists known devices and lets you choose a DM recipient. Their existing search, favourites, history, emoji and reply features remain available.
 
@@ -81,17 +85,63 @@ The GPS page shows receiver/fix state, satellites in the receiver's fix data, co
 
 The cap needs a clear outdoor sky view for its first fix. Enabling GPS does not guarantee immediate reception. Viewing this page does not change the engine's existing position-sharing configuration; manage broadcasting/privacy in Meshtastic settings. Speed is labelled according to this pinned driver's actual stored km/h units.
 
-### Wi-Fi radio — experimental, audio test needed
+### Voice Memos — no microSD needed
 
-1. Open **Wi-Fi** on home page 1; configure a 2.4 GHz network and let the device reconnect/reboot.
-2. Return home, press **Tab** for page 2 and **3** for Web Radio.
-3. Left/right selects a preset. Enter starts/stops playback.
-4. **= / +** raises volume; **- / _** lowers it. **W** opens Wi-Fi settings.
-5. Esc leaves the radio and releases its buffers and I2S output. Notification audio is restored.
+Wi-Fi Radio and its MP3/network stream buffers have been removed. Voice Memos
+uses the ADV's ES8311 microphone and speaker, with three local slots in internal
+flash. These recordings are local and are never sent over LoRa, MQTT or Bluetooth.
 
-The three MP3 presets are Groove Salad, Drone Zone and Radio Paradise. Stream availability can change. Playback uses the built-in speaker or wired audio output; it does not use LoRa bandwidth. It shares the already-included ESP8266Audio library and lends the existing audio output exclusively to the MP3 decoder. No ESP32-audioI2S/PSRAM requirement was added.
+- **1–3:** select a slot. **Enter:** record or stop; recording stops at 10 seconds.
+- **P:** play the selected memo. **Enter/Esc:** stop; Esc also returns home.
+- **D**, then **Y:** delete the selected memo. Recording never overwrites a full slot.
+- Format: 16 kHz unsigned 8-bit mono PCM, at most 160,000 bytes per slot.
+- New recordings use a temporary file and are renamed only after their header
+  is finalized. Incomplete temporary files are never offered for playback.
+- The app reserves 256 KiB of free filesystem space before recording and checks
+  both free heap and the largest free block before allocating I2S DMA buffers.
+- The pinned legacy I2S driver owns audio exclusively during a memo; alert audio
+  is restored on exit. Microphone levels and simultaneous mesh reception need
+  physical hardware testing. Flash latency can cause audio gaps under heavy load.
 
-The radio only allocates its source, buffer and decoder when requested. It refuses to start with insufficient heap and reports stream/codec/network failures. Mesh processing remains scheduled while playback runs, but real-world playback and simultaneous radio behaviour have not been tested here. No extra local-FM module is required or used.
+### Notes, Calculator and Calendar
+
+**Notes:** one editable local note of up to 512 ASCII characters. Enter inserts a
+newline; Backspace edits; Tab saves. Esc saves and returns home. Failed saves
+keep edits in RAM and leave the note open so Tab can retry. Notes use the existing
+atomic SafeFile transaction and reserve space for message persistence.
+
+**Calculator:** type arithmetic with `+ - * /`, decimals and parentheses. Enter
+calculates; C clears; Backspace edits. Division by zero, invalid input and
+non-finite results show an error. Operator precedence and unary signs work.
+
+**Calendar:** browse months with left/right; T returns to the current month.
+It uses the device clock and configured UTC offset, highlighting today. An unset
+clock is labelled. This is a month viewer; it does not schedule events or alarms.
+
+### Space Shooter (the only game)
+
+On home page 3, press 4. Use A/D or left/right to move and Space to shoot.
+Shoot the falling aliens before they reach the bottom. Enter restarts after game
+over; Esc returns home. Game state is under 128 bytes, and updates are scheduled
+at 20 Hz without a blocking game loop. No Snake, Falling Blocks or Pong is added.
+
+### Artwork, pixel fonts and sounds
+
+The supplied approved image is preserved as the source PNG. Its device-size
+version is encoded into RGB332 runs in flash: **8,342 bytes**, no decoder, image
+heap allocation or extra framebuffer. `scripts/encode_startup.py` regenerates it
+(Pillow required only for regeneration). The artwork contains illustrative
+“LoRa READY / Wi-Fi SEARCHING” text; live connectivity is shown on the desktop
+and status pages after startup.
+
+Menus use the built-in Font0 pixel bitmap font. Messages retain the embedded
+9×15 bitmap font, extended Latin glyphs, Unicode fallback and emoji support.
+Cyan, purple, yellow, pink and green are quantized for the 8-bit canvas; its
+contrast checks protect panels and message bubbles from disappearing.
+
+A short ascending RTTTL startup melody and three-note notification chime reuse
+the existing audio engine. Notifications keep the existing favourites-only
+policy. The microphone never records automatically.
 
 ### Stopwatch
 
@@ -103,24 +153,29 @@ Enter starts/pauses; R resets. It keeps counting while you visit other pages. It
 2. Exchange a public-channel message and reply with a second compatible node.
 3. After keys are exchanged, exchange an encrypted DM and check its encryption status in the official app.
 4. Take the GPS outside and verify its fix/age display.
-5. Test the Wi-Fi station playback, volume, stop/exit and Bluetooth switch.
-6. Reboot and check configuration/history persistence.
+5. Test all memo slots: record, playback, delete, reboot persistence, and notification audio after exit.
+6. Test Notes save/reopen, calculator errors, calendar clock/offset, Space Shooter and Bluetooth switching.
+7. Reboot and check configuration/history persistence.
 
 An empty inbox with no compatible traffic in range is possible. A public-channel relay acknowledgement means a neighbour repeated the packet; it does not mean everyone received or read it.
 
 ## Build details
 
-- Custom version: **v0.2.0-sidelink**.
+- Custom version: **v0.3.0-sidelink**.
 - Base UI: Meshtastic ADV **1.1.2**, commit `18f720adf18ce355b9dc2260b7364b63b8339e5f`.
 - Engine: Meshtastic **2.7.26**, commit `54e0d8d0ab2ff56b3a9ce967e53f79e49af560fb`.
 - The packet send/receive and reaction functions match upstream exactly. The keyboard handler is extended for the new desktop and device pages. The old SideLink AES/key code is not used.
 - The existing 8-bit framebuffer remains in place to preserve memory for the radio and encryption.
-- Passed budgets: application **2,344,560 / 3,000,000 bytes**; static DRAM **179,676 / 188,416 bytes**; IRAM **93,818 / 105,000 bytes**. These are configured regression budgets, not total chip capacities.
-- Merged image SHA-256: `7d2e681d714aa80b060a9c40d4524ee80a8a2cc6259c95ec43f0fe185843695b`.
-- Firmware source commit: `33191717ab77282bc986b36c1ac22083bdabeba7`.
+- Regression limits stay at application **3,000,000 bytes**, static DRAM
+  **188,416 bytes**, IRAM **105,000 bytes**. See VALIDATION.txt for this branch's results.
+- On-demand legacy I2S DMA replaces the MP3 decoder and HTTP buffering. Notes,
+  calculator and game state are fixed-size; the shared 8-bit framebuffer remains.
+- Pull requests run the production build, packet-handler preservation checks,
+  upstream host tests, new tool/startup tests, packaging tests and memory limits.
 
-Source/build-file changes on main start a new build. You can also use **Actions → Build SideLink for Cardputer ADV → Run workflow**. The build compiles production firmware, checks memory limits and uploads an artifact; it does not flash a device or publish a release.
+Pull requests and source/build-file changes on main start a new build. You can also use **Actions → Build SideLink for Cardputer ADV → Run workflow**. The build compiles production firmware, checks memory limits and uploads an artifact; it does not flash a device or publish a release.
 
 ## Source and license
 
 Based on [Meshtastic ADV](https://github.com/anton-vinogradov/meshtastic-adv) and its pinned [Meshtastic engine](https://github.com/meshtastic/firmware). GPL-3.0; see LICENSE. This is an unofficial customization, not an official Meshtastic or M5Stack release.
+

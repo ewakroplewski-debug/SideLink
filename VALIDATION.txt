@@ -1,44 +1,46 @@
-SideLink Meshtastic customization — validation status
+SideLink v0.3 review validation — PASSED (2026-11-30)
 
-PASSED
-- Original scripts/test-host.sh: C++ AddressSanitizer/UBSan hardening and profile
-  tests, production UI behavior, Latin/Unicode provenance, rendering and wrapping.
-- New actual theme helper compilation with C++17 and AddressSanitizer/UBSan:
-  left/right bounds, short/long bubbles, selected outlines, RGB332 distinction.
-- Exact unchanged-code checks for sendTextPacket, sendMessage, sendChannel,
-  sendReaction and handleFromRadio. Navigation is extended in v0.2.
-- Eight firmware packager tests: merged offsets, chip IDs, custom marker,
-  font validity, partition mismatch, overlap and truncation rejection.
-- Supplied stock binary inspected: ESP32-S3 headers and partition layout agree
-  with merger expectations; merger correctly rejects its uncustomized application.
-- Source patcher applies to exact uploaded source; rejects mismatched/repeated apply.
-- Python syntax and workflow YAML parsing.
+Production source commit: d6f2b12d982d1b696bc761d5c9115c7b343b7d05
+Successful end-to-end run:
+https://github.com/ewakroplewski-debug/SideLink/actions/runs/46450349316
+Review: https://github.com/ewakroplewski-debug/SideLink/pull/1
+The subsequent README/VALIDATION commit records results only; firmware source is unchanged.
 
-LOCAL LIMITATION
-Leak detection was disabled for host sanitizer execution because this environment
-runs under ptrace. Address and undefined-behavior sanitizers remained enabled.
+Passed in GitHub Actions:
+- Production firmware compilation against the pinned Meshtastic ADV/engine.
+- Packet send, channel send, reactions and FromRadio handler match upstream exactly.
+- Theme geometry and RGB332 contrast.
+- Full upstream host hardening, profile fault, production UI and Latin/Unicode tests.
+- Calculator precedence, unary signs, errors and bounded recursion.
+- Calendar leap years and weekday offsets.
+- Space Shooter movement, hits, game over and restart.
+- Startup decoding covers exactly 240 x 135 pixels; flash payload 8,342 bytes.
+- Voice Memo production state machine with fault-injected fake filesystem/I2S:
+  record/play/delete, no overwrite, invalid files, full storage, low heap,
+  codec/driver/read failures and resource cleanup after filesystem exceptions.
+- Nine packager tests, including packaging every current app source module.
+- Custom production firmware merge, source packaging and artifact upload.
 
-COMPLETED ONLINE
-- Production ESP32-S3 cross-compilation: success.
-- Application, static DRAM and IRAM budgets: passed.
-- Workflow run 46346018588: success.
-- Downloaded archive digest, ZIP integrity, source hashes and firmware digest verified.
+Memory regression budgets (unchanged):
+Application flash: 2,229,728 / 3,000,000 bytes
+Static DRAM:         180,356 /   188,416 bytes
+IRAM:                 93,818 /   105,000 bytes
+Application flash is 114,832 bytes below the documented v0.2 baseline.
+Static DRAM increased by 680 bytes; the existing 8-bit framebuffer is retained.
+No PSRAM dependency, MP3 stream buffers or second framebuffer is introduced.
+DMA audio buffers are allocated only during a memo; heap and largest-block
+checks gate audio startup. Linker checks do not prove runtime heap headroom.
 
-NOT COMPLETED
-- Physical Cardputer, keyboard, screen, LoRa, encrypted-DM or RF testing.
+Artifact: SideLink-Cardputer-ADV-Firmware
+Merged firmware SHA256:
+e83a0a4286fe0c19e43140232e20354794c9704e7fbc7bb9b2a71efe540de19d
 
-The initial local dependency download was blocked. GitHub Actions subsequently
-compiled the custom firmware successfully. The source package itself contains
-no binaries; download the compiled artifact from the successful workflow run.
-The original stock binaries were not repackaged as custom firmware.
+Local ASan/UBSan checks also passed with ASAN_OPTIONS=detect_leaks=0 because
+this workspace runs under ptrace. CI used normal sanitizer settings.
 
-V0.2 UPGRADE
-- Two-page icon desktop, dedicated channels, GPS/status, Wi-Fi/MQTT/BLE,
-  experimental MP3 streaming and stopwatch compiled successfully.
-- Home navigation helpers and all 12 actual icon assets passed host checks.
-- Actual new page-dispatch methods exercised with host mocks: channel selection,
-  GPS setting entry, Wi-Fi/MQTT routing, paused-BLE switch, radio controls and stopwatch.
-- Send/receive/reaction packet functions match upstream; input navigation intentionally changes.
-- Application 2,344,560 / 3,000,000 bytes; static DRAM 179,676 / 188,416;
-  IRAM 93,818 / 105,000. All configured regression budgets passed.
-- Runtime MP3/speaker, GPS reception, BLE switching and RF behaviour need device testing.
+Hardware checks remain: ES8311 microphone/speaker quality and levels, audio
+notification recovery, public/encrypted DM exchange, mesh RX during audio/game,
+runtime heap/fragmentation, GPS fix, Wi-Fi/MQTT/Bluetooth and storage persistence
+including sudden power loss. Calendar is a month viewer; Notes holds one
+512-character ASCII note. Voice Memos hold three local 10-second recordings.
+No device was flashed; no merge or release publication was performed.

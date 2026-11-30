@@ -1,6 +1,8 @@
 #include "AdvUI.h"
 #include "SideLinkTheme.h"
-#include "SideLinkRadio.h"
+#include "SideLinkVoice.h"
+#include "SideLinkApps.h"
+#include "SideLinkStartup.h"
 #include "gps/GPS.h"
 #include "AdvProfile.h"
 #include "AdvBle.h"
@@ -799,12 +801,14 @@ void loadRadioCfg()
 #ifdef HAS_I2S
 // Our own single-note alert, played over the I2S codec (the stock beep is disabled).
 // One short note; pumped to completion from runOnce, then stopped.
-const char kBeepRtttl[] = "adv:d=16,o=6,b=280:g";
+const char kBeepRtttl[] = "sidelink:d=32,o=6,b=200:e,g,c7";
+const char kStartupRtttl[] = "signon:d=16,o=5,b=180:c,e,g,c6,8g6";
 bool g_beeping = false;
 void startBeep()
 {
-    if (sidelinkRadioPlaying() || !audioThread || g_beeping)
+    if (sidelinkVoiceBusy() || !audioThread || g_beeping)
         return;
+    if (!sidelinkAudioCodec(false)) return;
     audioThread->beginRttl(kBeepRtttl, strlen(kBeepRtttl));
     g_beeping = true;
 }
@@ -2325,7 +2329,7 @@ void drawNodeRow(lgfx::LGFXBase *g, const meshtastic_NodeInfoLite *n, int y, boo
     else
         snprintf(nm, sizeof(nm), "!%08x", (unsigned)n->num);
 
-    g->setFont(&lgfx::fonts::FreeSansBold9pt7b);
+    g->setFont(&lgfx::fonts::Font0);
     g->setTextSize(1);
     fitWidth(g, nm, xBars - 6 - nameX);
     printLabel(g, nameX, y + 2, nm, fav ? 0xFFE0 : sidelink::Text); // favourite = yellow
@@ -2985,7 +2989,13 @@ void AdvUI::initHardware()
         extInit();          // external panel, if the user turned it on (companion only)
     }
     bootMs = millis();
-    drawSplash(); // branded splash instead of black while the mesh comes up
+#ifdef HAS_I2S
+    if (audioThread && sidelinkAudioCodec(false)) {
+        audioThread->beginRttl(kStartupRtttl, strlen(kStartupRtttl));
+        g_beeping = true;
+    }
+#endif
+    drawSplash(); // approved artwork while the mesh comes up
 }
 
 // No TCA8418 answered on the keyboard bus: almost certainly this firmware was
@@ -3020,36 +3030,9 @@ void AdvUI::drawSplash()
 {
     lgfx::LGFXBase *g = haveCanvas ? static_cast<lgfx::LGFXBase *>(&canvas) : static_cast<lgfx::LGFXBase *>(&display);
 
-    g->fillScreen(sidelink::Background);
-
-    g->setFont(&lgfx::fonts::FreeSansBold9pt7b);
-    g->setTextSize(2);
-    g->setTextColor(sidelink::Accent);
-    const char *t1 = "SIDELINK";
-    g->setCursor((240 - g->textWidth(t1)) / 2, 34);
-    g->print(t1);
-
-    g->setTextColor(sidelink::Cyan); // cyan
-    const char *t2 = "MESH";
-    g->setCursor((240 - g->textWidth(t2)) / 2, 66);
-    g->print(t2);
-
-    g->drawFastHLine(40, 98, 160, sidelink::Accent); // thin accent divider
-
-    g->setFont(&lgfx::fonts::Font0);
-    g->setTextSize(1);
-    g->setTextColor(sidelink::Dim);
-    const char *t3 = "Meshtastic / Cardputer ADV";
-    g->setCursor((240 - g->textWidth(t3)) / 2, 112);
-    g->print(t3);
-
-    // Which build is this? Saves everyone the "which version are you on"
-    // round-trip — ours from the release tag, plus the engine underneath.
-    g->setTextColor(sidelink::Dim);
-    char vline[48];
-    snprintf(vline, sizeof(vline), "%s  ·  mesh %s", ADVUI_VERSION, optstr(APP_VERSION_SHORT));
-    g->setCursor((240 - g->textWidth(vline)) / 2, 126);
-    g->print(vline);
+    sidelink::drawStartup(g);
+    // Keep the approved artwork intact; this is a startup illustration, not
+    // a live assertion that a radio or network has already connected.
 
     if (haveCanvas)
         pushFrame();
@@ -3471,7 +3454,7 @@ void AdvUI::drawChannelRow(int chIdx, int y)
     char nm[24];
     nm[0] = '#';
     utf8CopyValid(nm + 1, sizeof(nm) - 1, chanName(chIdx));
-    g->setFont(&lgfx::fonts::FreeSansBold9pt7b);
+    g->setFont(&lgfx::fonts::Font0);
     g->setTextSize(1);
     fitWidth(g, nm, 232 - nameX);
     printLabel(g, nameX, y + 2, nm, chanFav(chIdx) ? 0xFFE0 : sidelink::Cyan);
@@ -3789,13 +3772,15 @@ void AdvUI::drawHome()
     drawBattery(g, 238, 4);
     g->setTextColor(sidelink::Dim);
     g->setCursor(4, 20);
-    g->printf("%s | %u known | %d new | %u/2", g_radioCompanion ? "BLE" : regionName(config.lora.region),
+    g->printf("%s | %u known | %d new | %u/3", g_radioCompanion ? "BLE" : regionName(config.lora.region),
               (unsigned)(nodeDB ? nodeDB->getNumMeshNodes() : 0), unreadCount(), (unsigned)(homeSel / 6 + 1));
-    static const char *names[12] = {"Chats", "Channels", "Nodes", "GPS", "Status", "Wi-Fi",
-                                  "MQTT", "Bluetooth", "Web Radio", "Stopwatch", "Settings", "Help"};
+    static const char *names[16] = {"Chats", "Channels", "Nodes", "GPS", "Status", "Wi-Fi",
+                                  "MQTT", "Bluetooth", "Voice Memos", "Stopwatch", "Settings", "Help",
+                                  "Notes", "Calculator", "Calendar", "Shooter"};
     const int page = homeSel / 6;
     for (int j = 0; j < 6; ++j) {
         int item = page * 6 + j;
+        if (item >= sidelink::HomeCount) break;
         int x = 3 + (j % 3) * 80, y = 31 + (j / 3) * 44;
         bool active = item == homeSel;
         g->fillRoundRect(x, y, 74, 41, 3, active ? sidelink::Selection : sidelink::Panel);
@@ -3825,8 +3810,12 @@ void AdvUI::openHomeItem(int item)
     case 5: netPage = 0; netSel = netScroll = 0; netDirty = false; mode = MODE_NETPAGE; break;
     case 6: netPage = 1; netSel = netScroll = 0; netDirty = false; mode = MODE_NETPAGE; break;
     case 7: mode = MODE_BLUETOOTH; break;
-    case 8: mode = MODE_RADIO; break;
+    case 8: sidelinkVoiceOpen(); mode = MODE_VOICE; break;
     case 9: mode = MODE_STOPWATCH; break;
+    case 12: case 13: case 14: case 15:
+        pocketApp = static_cast<PocketApp>(item - 12);
+        sidelinkAppOpen(pocketApp, getTime(false), g_utcOffsetMin);
+        mode = MODE_POCKET; break;
     case 10: setSel = setScroll = 0; setSection = -1; mode = MODE_SETTINGS; break;
     default: quickHelpPage = 0; mode = MODE_QUICKHELP; break;
     }
@@ -3941,18 +3930,10 @@ void AdvUI::drawBluetooth()
     if (haveCanvas) pushFrame();
 }
 
-void AdvUI::drawRadio()
+void AdvUI::drawVoice()
 {
     auto *g = haveCanvas ? static_cast<lgfx::LGFXBase *>(&canvas) : static_cast<lgfx::LGFXBase *>(&display);
-    g->fillScreen(sidelink::Background); g->setFont(&lgfx::fonts::Font0);
-    sidelink::window(g, "WI-FI RADIO", 8);
-    g->setTextColor(sidelink::Cyan); g->setCursor(5, 26); g->print(sidelinkRadioStation());
-    g->setTextColor(sidelink::Text); g->setCursor(5, 45); g->print(sidelinkRadioStatus());
-    g->setCursor(5, 63); g->printf("Volume: %u%%", sidelinkRadioVolume());
-    for (int i = 0; i < 20; ++i)
-        g->fillRect(5 + i * 11, 82, 8, 8, i * 5 < sidelinkRadioVolume() ? sidelink::Accent : sidelink::Border);
-    g->setTextColor(sidelink::Dim); g->setCursor(5, 101); g->print("W Wi-Fi | = louder | - quieter");
-    drawFooter(g, "</> station  ENTER play/stop  ESC home");
+    sidelinkVoiceDraw(g);
     if (haveCanvas) pushFrame();
 }
 
@@ -3978,7 +3959,7 @@ void AdvUI::drawQuickHelp()
     static const char *basic[] = {"HOME: 1-6 opens an app", "TAB changes the home page", "Arrow-marked keys move selection",
                                 "ESC goes back; hold ESC settings", "CHANNELS starts a public chat", "NODES selects someone for a DM"};
     static const char *advanced[] = {"Wi-Fi / MQTT / BLE: home icons", "GPS: live fix; outdoors first", "Full config: Meshtastic phone app",
-                                   "Phone app: maps / telemetry", "Phone app: traceroute / admin", "Web radio: Wi-Fi, MP3 streams"};
+                                   "Phone app: maps / telemetry", "Phone app: traceroute / admin", "Tools / Space Shooter: home TAB"};
     g->setTextColor(sidelink::Text);
     for (int i = 0; i < 6; ++i) { g->setCursor(5, 27 + i * 14); g->print(quickHelpPage ? advanced[i] : basic[i]); }
     drawFooter(g, "</> or TAB next page  ESC home");
@@ -3987,6 +3968,11 @@ void AdvUI::drawQuickHelp()
 
 bool AdvUI::handleSideLinkKey(unsigned char c)
 {
+    if (mode == MODE_POCKET) {
+        if (c == 27) { if (sidelinkAppLeave(pocketApp)) mode = MODE_HOME; }
+        else sidelinkAppKey(pocketApp, c);
+        return true;
+    }
     if (mode == MODE_HOME) {
         const auto action = sidelink::homeInput(homeSel, c);
         homeSel = action.selection;
@@ -4003,15 +3989,15 @@ bool AdvUI::handleSideLinkKey(unsigned char c)
         else if (enter && sel < chanCount) openEntry(sel);
         return true;
     }
-    if (mode == MODE_GPS || mode == MODE_STATUS || mode == MODE_BLUETOOTH || mode == MODE_RADIO ||
+    if (mode == MODE_GPS || mode == MODE_STATUS || mode == MODE_BLUETOOTH || mode == MODE_VOICE ||
         mode == MODE_STOPWATCH || mode == MODE_QUICKHELP) {
-        if (esc) { if (mode == MODE_RADIO) sidelinkRadioStop(); mode = MODE_HOME; return true; }
+        if (esc) { if (mode == MODE_VOICE) sidelinkVoiceStop(); mode = MODE_HOME; return true; }
         if (mode == MODE_GPS && enter && !g_radioCompanion) openSetting(17);
         if (mode == MODE_QUICKHELP && (c == 9 || up || down || c == 0xb4 || c == 0xb7)) quickHelpPage ^= 1;
         if (mode == MODE_BLUETOOTH && enter) {
             if (g_radioCompanion) openSetting(14);
             else {
-                sidelinkRadioStop();
+                sidelinkVoiceStop();
                 // The configured BLE flag can stay true while Wi-Fi pauses the
                 // BLE stack. In that case Enter must switch back to BLE, not
                 // accidentally disable the already paused flag.
@@ -4027,13 +4013,8 @@ bool AdvUI::handleSideLinkKey(unsigned char c)
             if (enter) { if (watchRunning) watchElapsed += millis() - watchStarted; else watchStarted = millis(); watchRunning = !watchRunning; }
             else if (c == 'r' || c == 'R') { watchElapsed = 0; watchStarted = millis(); }
         }
-        if (mode == MODE_RADIO) {
-            if (enter || c == ' ') sidelinkRadioToggle();
-            else if (c == 0xb4 || c == 0xb7) sidelinkRadioNext(c == 0xb4 ? -1 : 1);
-            else if (c == '=' || c == '+') sidelinkRadioAdjustVolume(5);
-            else if (c == '-' || c == '_') sidelinkRadioAdjustVolume(-5);
-            else if (c == 'w' || c == 'W') { sidelinkRadioStop(); openHomeItem(5); }
-        }
+        if (mode == MODE_VOICE) sidelinkVoiceKey(c);
+
         return true;
     }
     return false;
@@ -4074,7 +4055,7 @@ void AdvUI::drawChats()
     int32_t tzOff = g_utcOffsetMin * 60;
 
     if (convCount == 0) {
-        g->setFont(&lgfx::fonts::FreeSansBold9pt7b);
+        g->setFont(&lgfx::fonts::Font0);
         g->setTextSize(1);
         g->setTextColor(sidelink::Dim);
         g->setCursor(6, 50);
@@ -4159,7 +4140,7 @@ void AdvUI::drawChats()
             else
                 snprintf(nm, sizeof(nm), "!%08x", (unsigned)c.node);
         }
-        g->setFont(&lgfx::fonts::FreeSansBold9pt7b);
+        g->setFont(&lgfx::fonts::Font0);
         g->setTextSize(1);
         fitWidth(g, nm, 236 - nameX - (tw ? tw + 6 : 0));
         printLabel(g, nameX, y, nm, fav ? 0xFFE0 : (c.isChan ? sidelink::Cyan : sidelink::Text));
@@ -4921,7 +4902,7 @@ void AdvUI::drawSetName()
     if (unicodeField)
         g->setFont(&cyrFont);
     else
-        g->setFont(&lgfx::fonts::FreeSansBold9pt7b);
+        g->setFont(&lgfx::fonts::Font0);
     g->setTextSize(1);
     g->setTextColor(sidelink::Text);
     char field[sizeof(nameBuf) + 2];
@@ -5357,7 +5338,7 @@ void AdvUI::drawSettings()
         if (i == setSel)
             g->fillRect(0, y - 1, 240, rowH, sidelink::Selection); // selection highlight
 
-        g->setFont(&lgfx::fonts::FreeSansBold9pt7b); // same size as the contact list
+        g->setFont(&lgfx::fonts::Font0); // same size as the contact list
         g->setTextSize(1);
         g->setTextColor(sidelink::Text);
         g->setCursor(6, y + 1);
@@ -5445,7 +5426,7 @@ void AdvUI::drawNetPage()
         int y = top + r * rowH;
         if (i == netSel)
             g->fillRect(0, y - 1, 240, rowH, sidelink::Selection);
-        g->setFont(&lgfx::fonts::FreeSansBold9pt7b);
+        g->setFont(&lgfx::fonts::Font0);
         g->setTextSize(1);
         g->setTextColor(sidelink::Text);
         g->setCursor(6, y + 1);
@@ -5485,7 +5466,7 @@ void AdvUI::drawNetPage()
     if (netPage == 0 && netGetBool(0, 0)) {
         int sy = top + 3 * rowH + 8; // just below the 3 WiFi fields
         g->drawFastHLine(0, sy - 6, 240, sidelink::Border);
-        g->setFont(&lgfx::fonts::FreeSansBold9pt7b);
+        g->setFont(&lgfx::fonts::Font0);
         g->setTextSize(1);
         g->setTextColor(sidelink::Text);
         g->setCursor(6, sy);
@@ -5578,7 +5559,7 @@ void AdvUI::drawBleScan()
         bleSel = scanCount ? scanCount - 1 : 0;
     const int rowH = 18, top = 15;
     if (scanCount == 0) {
-        g->setFont(&lgfx::fonts::FreeSansBold9pt7b);
+        g->setFont(&lgfx::fonts::Font0);
         g->setTextColor(sidelink::Dim);
         g->setCursor(6, 50);
         g->print(g_bleUnsupported ? "Companion image needed" : scanning ? "Listening..." : "No nodes found");
@@ -5592,7 +5573,7 @@ void AdvUI::drawBleScan()
         int y = top + i * rowH;
         if (i == bleSel)
             g->fillRect(0, y - 1, 240, rowH, sidelink::Selection);
-        g->setFont(&lgfx::fonts::FreeSansBold9pt7b);
+        g->setFont(&lgfx::fonts::Font0);
         g->setTextSize(1);
         char nm[24];
         utf8CopyValid(nm, sizeof(nm), hits[i].name[0] ? hits[i].name : hits[i].addr);
@@ -5636,7 +5617,7 @@ void AdvUI::drawBlePin()
     g->setCursor(24, 34);
     g->print("enter the PIN shown on the node");
 
-    g->setFont(&lgfx::fonts::FreeSansBold9pt7b);
+    g->setFont(&lgfx::fonts::Font0);
     g->setTextSize(2);
     g->setTextColor(sidelink::Text);
     char shown[16];
@@ -5680,7 +5661,7 @@ void AdvUI::drawBtPin()
         // zeros (its own screen re-pads with %06u; the status string doesn't).
         // A "1234" shown for passkey 001234 makes the phone reject the pairing.
         snprintf(pin, sizeof(pin), "%06u", (unsigned)strtoul(bluetoothStatus->getPasskey().c_str(), nullptr, 10));
-    g->setFont(&lgfx::fonts::FreeSansBold9pt7b);
+    g->setFont(&lgfx::fonts::Font0);
     g->setTextSize(2);
     g->setTextColor(sidelink::Text);
     g->setCursor((240 - g->textWidth(pin)) / 2, 56);
@@ -5715,7 +5696,7 @@ void AdvUI::drawBleLink()
     g->print("Companion link");
     g->drawFastHLine(0, 13, 240, sidelink::Border);
 
-    g->setFont(&lgfx::fonts::FreeSansBold9pt7b);
+    g->setFont(&lgfx::fonts::Font0);
     g->setTextSize(1);
     g->setTextColor(sidelink::Text);
     g->setCursor(6, 24);
@@ -5798,7 +5779,7 @@ void AdvUI::drawPickList()
             break;
         if (i == pickSel)
             g->fillRect(0, y - 1, 240, rowH, sidelink::Selection);
-        g->setFont(&lgfx::fonts::FreeSansBold9pt7b);
+        g->setFont(&lgfx::fonts::Font0);
         g->setTextSize(1);
         g->setTextColor(sidelink::Text);
         g->setCursor(8, y + 1);
@@ -5835,7 +5816,7 @@ void AdvUI::drawReboot()
     lgfx::LGFXBase *g = haveCanvas ? static_cast<lgfx::LGFXBase *>(&canvas) : static_cast<lgfx::LGFXBase *>(&display);
 
     g->fillScreen(sidelink::Background);
-    g->setFont(&lgfx::fonts::FreeSansBold9pt7b);
+    g->setFont(&lgfx::fonts::Font0);
     g->setTextSize(1);
     g->setTextColor(0xFFE0); // yellow
     const char *t1 = "Applying settings";
@@ -7610,8 +7591,9 @@ void AdvUI::handleKey(char ch)
 
 int32_t AdvUI::runOnce()
 {
-    if (sidelinkRadioPlaying() && mode != MODE_RADIO) sidelinkRadioStop();
-    sidelinkRadioLoop();
+    if (sidelinkVoiceBusy() && mode != MODE_VOICE) sidelinkVoiceStop();
+    sidelinkVoiceLoop();
+    if (mode == MODE_POCKET) sidelinkAppLoop(pocketApp, millis());
     if (!inited) {
         initHardware();
         inited = true;
@@ -7904,7 +7886,8 @@ int32_t AdvUI::runOnce()
 #endif
 
     if (!kbMissing) {
-        kb.setNavKeys(mode != MODE_SETNAME && mode != MODE_COMPOSE); // symbols while typing, arrows otherwise
+        kb.setNavKeys(mode != MODE_SETNAME && mode != MODE_COMPOSE &&
+                      !(mode == MODE_POCKET && (pocketApp == PocketApp::Notes || pocketApp == PocketApp::Calculator))); // symbols while typing, arrows otherwise
         kb.trigger();
     }
     bool keyDuringSplash = false;
@@ -8100,22 +8083,23 @@ int32_t AdvUI::runOnce()
     // Setup/transient screens keep it awake, and a PIN request relights it (pairing
     // needs the user). While dark, skip all rendering — the panel is unpowered.
     bool sleepable = splashDone && g_screenOffSec > 0 && mode != MODE_BLEPIN && mode != MODE_BLESCAN &&
-                     mode != MODE_REBOOT && mode != MODE_BTPIN;
+                     mode != MODE_REBOOT && mode != MODE_BTPIN && !sidelinkVoiceBusy() &&
+                     !(mode == MODE_POCKET && pocketApp == PocketApp::Shooter);
     if (screenOn && sleepable && !Throttle::isWithinTimespanMs(lastActivityMs, (uint32_t)g_screenOffSec * 1000))
         screenSleep();
     if (!screenOn) {
         if (splashDone && !sleepable && g_screenOffSec > 0)
             screenWake(); // e.g. the pairing PIN screen opened while dark
         else
-            return sidelinkRadioPlaying() ? 2 : 200;
+            return sidelinkVoiceBusy() ? 10 : (mode == MODE_POCKET && pocketApp == PocketApp::Shooter ? 40 : 200);
     }
 
     // Redraw only when something changed: a key, a handled packet, a mode flip
     // from a non-key path (auto-jump, PIN popups), a live screen (splash timing,
     // scan hits, link counters), or the ~10 s refresh for battery %/ages. Idle
     // frames cost a full 32 KB render + SPI push at 5 Hz otherwise.
-    bool liveScreen = !splashDone || mode == MODE_BLESCAN || mode == MODE_BLELINK ||
-        ((mode == MODE_GPS || mode == MODE_STATUS || mode == MODE_BLUETOOTH || mode == MODE_RADIO) &&
+    bool liveScreen = (mode == MODE_POCKET && pocketApp == PocketApp::Shooter) || !splashDone || mode == MODE_BLESCAN || mode == MODE_BLELINK ||
+        ((mode == MODE_GPS || mode == MODE_STATUS || mode == MODE_BLUETOOTH || mode == MODE_VOICE) &&
          !Throttle::isWithinTimespanMs(lastDrawMs, 1000)) ||
         (mode == MODE_STOPWATCH && watchRunning && !Throttle::isWithinTimespanMs(lastDrawMs, 100));
     if (!(uiDirty || liveScreen || mode != lastDrawnMode || !Throttle::isWithinTimespanMs(lastDrawMs, 10000))) {
@@ -8125,7 +8109,7 @@ int32_t AdvUI::runOnce()
 #endif
         if (kb.navHeld())
             return 40; // a held key is auto-repeating: keep the fast cadence
-        return sidelinkRadioPlaying() ? 2 : 200;
+        return sidelinkVoiceBusy() ? 10 : (mode == MODE_POCKET && pocketApp == PocketApp::Shooter ? 40 : 200);
     }
     uiDirty = false;
     lastDrawnMode = mode;
@@ -8145,8 +8129,13 @@ int32_t AdvUI::runOnce()
         drawStatus();
     else if (mode == MODE_BLUETOOTH)
         drawBluetooth();
-    else if (mode == MODE_RADIO)
-        drawRadio();
+    else if (mode == MODE_VOICE)
+        drawVoice();
+    else if (mode == MODE_POCKET) {
+        auto *g = haveCanvas ? static_cast<lgfx::LGFXBase *>(&canvas) : static_cast<lgfx::LGFXBase *>(&display);
+        sidelinkAppDraw(g, pocketApp);
+        if (haveCanvas) pushFrame();
+    }
     else if (mode == MODE_STOPWATCH)
         drawStopwatch();
     else if (mode == MODE_QUICKHELP)
@@ -8201,7 +8190,7 @@ int32_t AdvUI::runOnce()
 #endif
     if (splashDone && kb.navHeld())
         return 40; // a held arrow/backspace is repeating: poll+redraw fast for smooth scroll
-    return sidelinkRadioPlaying() ? 2 : (splashDone ? 200 : 80); // 5 Hz normally; snappier while the splash is up
+    return sidelinkVoiceBusy() ? 10 : (mode == MODE_POCKET && pocketApp == PocketApp::Shooter ? 40 : (splashDone ? 200 : 80)); // 5 Hz normally; snappier while the splash is up
 }
 
 // Local-mode receive path. The UI used to subscribe as a PhoneAPI client, but
@@ -8281,3 +8270,4 @@ bool advuiRestoreFavourite(uint32_t nodeNum, bool current)
 }
 
 } // namespace advui
+
