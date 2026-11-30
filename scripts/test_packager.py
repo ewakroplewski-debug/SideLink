@@ -1,5 +1,11 @@
 """Exercise the real merger without producing a fake firmware artifact."""
 import struct
+import json
+from pathlib import Path
+import shutil
+import tempfile
+from unittest.mock import patch
+from package_sidelink import main
 import unittest
 from package_sidelink import merge
 
@@ -21,6 +27,24 @@ class Packaging(unittest.TestCase):
     def setUp(self):
         self.f=factory()
         self.font=b'AUF2'+bytes(16)
+
+    def test_package_current_sources(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/'upstream';out=Path(d)/'dist'
+            build=root/'firmware/.pio/build/m5stack-cardputer-adv-advui'
+            build.mkdir(parents=True)
+            (build/'firmware-test.factory.bin').write_bytes(self.f)
+            (root/'docs').mkdir()
+            (root/'docs/unifont.bin').write_bytes(self.font)
+            (root/'LICENSE').write_text('test fixture')
+            kit=Path(__file__).resolve().parents[1]
+            shutil.copytree(kit/'custom',root/'overlay/src/advui')
+            with patch('sys.argv',['package_sidelink.py','--root',str(root),'--out',str(out)]), patch('package_sidelink.commit',return_value='test'):
+                main()
+            self.assertEqual(json.loads((out/'BUILD_INFO.json').read_text())['custom_version'],json.loads((kit/'UPSTREAM.json').read_text())['version'])
+            for name in ('SideLinkVoice.cpp','SideLinkApps.cpp','SideLinkStartup.h'):
+                self.assertEqual((out/'custom-source'/name).read_bytes(),(kit/'custom'/name).read_bytes())
+            self.assertIn('Voice Memos',(out/'READ_BEFORE_FLASHING.txt').read_text())
 
     def test_exact_offsets(self):
         b=merge(bytes(self.f),self.font)
