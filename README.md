@@ -1,74 +1,89 @@
 # SideLink
 
-A Sidekick-style Meshtastic build for the Cardputer ADV.
+A Sidekick-style Meshtastic interface for the **M5Stack Cardputer ADV + Cap LoRa-1262**: pink headers, cyan accents, rounded message bubbles and green draft text.
 
-Custom Cardputer ADV / Cap LoRa-1262 interface based on the uploaded Meshtastic ADV source at commit `18f720adf18ce355b9dc2260b7364b63b8339e5f` (UI 1.1.2, pinned Meshtastic 2.7.26 engine).
+**The first custom firmware build succeeded.** Compilation, host tests, flash/RAM limits and packaging checks passed. The downloaded archive and firmware checksums were also verified. Physical Cardputer and radio testing remain to be done.
 
-**This download contains customized source and an online build workflow. It does not contain compiled firmware. Do not flash the HTML preview or either C++ file.**
+## Download your firmware
 
-Builds and downloads: https://github.com/ewakroplewski-debug/SideLink/actions
+1. Open [the successful build](https://github.com/ewakroplewski-debug/SideLink/actions/runs/46340713232).
+2. Sign in to GitHub if prompted.
+3. Scroll to **Artifacts**, then click **SideLink-Cardputer-ADV-Firmware**.
+4. Extract the downloaded ZIP.
+5. Find **SideLink-Cardputer-ADV-merged.bin** and **READ_BEFORE_FLASHING.txt**.
 
-Open **START_HERE.html** for the step-by-step build and installation guide.
+The merged `.bin` is the file to flash. It contains the custom application, boot files and Unicode font. The source ZIP and C++ files are not flashable firmware. GitHub retains this first build's artifact until December 29, 2026, Chicago time; a later build can regenerate it.
 
-## What changes
+## Install on your Cardputer ADV
 
-- SideLink splash and inbox title.
-- Original SideLink pink/cyan/green RGB565 palette with slightly brighter panel and border colors that remain distinct on the existing 8-bit framebuffer.
-- Rounded incoming/outgoing message frames, aligned to the left/right.
-- Pink selection rail and unread envelopes.
-- Green draft text and a contrasting composer area.
-- Consistent palette across settings, node lists, Unicode and emoji views.
+**Flashing replaces the existing firmware/launcher. Back up any existing configuration, keys or history you want to keep.**
 
-## What provides the messaging
+1. Unplug the Cardputer and switch it **OFF**.
+2. Seat the Cap LoRa-1262 and attach its matching antenna. Keep the antenna attached when transmitting.
+3. Hold the physical **G0** button while connecting a **USB-C data cable** to the computer, then release G0. A blank screen in download mode is normal.
+4. In desktop **Chrome or Edge**, open [Espressif's browser flasher](https://espressif.github.io/esptool-js/).
+5. Connect to the Cardputer's USB serial port. If no port appears, try another data cable and repeat step 3.
+6. Select **SideLink-Cardputer-ADV-merged.bin** and set **Flash Address** to **`0x0`**.
+7. Keep flash mode/frequency/size from the image where **Keep/Auto** is offered. This is an **ESP32-S3 with 8 MB flash**.
+8. Start programming and wait for successful completion. Leave the USB cable connected while writing.
+9. Press reset. If necessary, unplug, switch ON, and reconnect **without holding G0**.
+10. Look for the **SIDELINK** splash and inbox.
 
-The Meshtastic ADV engine and its existing packet, key-exchange, DM, channel, routing, BLE and storage logic remain the base. This is a source customization of that project, not the uploaded sideLink.ino with an added library. No original SideLink AES code or shared test key is used.
+Use this as **full firmware at address `0x0`**, not an M5Launcher app/OTA-slot installation. A full erase deletes existing data; preserve what you need before choosing it.
 
-The send, receive, reactions and keyboard-handler functions are compared byte for byte with upstream by the included verification script. This checks the scope of this customization; it is not a cryptographic audit of Meshtastic. The original memory-saving RGB332 canvas remains in place. A source-index field groups bubble lines independently of possibly missing/reused packet IDs.
+## Set up the mesh
 
-Default/public channel traffic is readable by others using that channel. Wait for the recipient's public key before sending an encrypted DM. Node discovery does not imply a current route. Other devices use normal compatible Meshtastic firmware and do not need this visual theme.
+1. Hold the **top-left Esc/backtick key** for about a second to open Settings.
+2. Choose **Onboard / Cap LoRa** mode if needed.
+3. Set the region to **US** for use in the United States.
+4. Choose the same modem preset and channel settings as the people you want to reach. **LongFast** is a common public-mesh preset.
+5. Keep frequency/channel selection automatic for the first test. Do not copy the old SideLink sketch's fixed 915.0 MHz setting.
+6. Set your owner name and clock settings. Radio-setting changes can reboot the device.
 
-Existing upstream controls are retained: Tab toggles chats/nodes, Enter opens/sends, Esc returns and long-press Esc opens settings. Arrow functions use the Cardputer's Fn layer. No Fn+T/R/V behavior is imported from the old sketch. No voice notes or internet radio are included.
+## Public and private conversations
 
-## Verification performed here
+- **Public/default channel:** other users with compatible radio/channel settings can read it. Its default shared key is public.
+- **Direct message:** select a known node to open a conversation. The embedded Meshtastic engine handles public-key exchange and encrypted DMs. Wait for the recipient's public key; seeing a node does not prove it is currently reachable.
+- The UI does not add decorative security locks that assume encryption. Use the official Meshtastic app to check a private conversation's encryption status during the first hardware test.
 
-- Original C++ host behavior and persistence tests passed with AddressSanitizer/UBSan; leak detection was disabled because the execution environment runs under ptrace.
-- Original production UI behavior, Unicode/Latin glyph, text-width, wrapping and compact-name tests passed.
-- New theme geometry, bubble rendering calls, short/long message bounds, selection borders, and 8-bit palette separation checks passed.
-- A byte-for-byte comparison confirmed the packet send/receive and keyboard handlers are unchanged.
-- Firmware packager accepted a synthetic valid layout and rejected stock, malformed, truncated and incompatible layouts. It requires an actual newly built `.factory.bin`, checks ESP32-S3 headers and app/font/filesystem partition offsets, and checks the custom SideLink marker.
-- **ESP32 firmware compilation, memory budget checks and real hardware/RF tests are pending.** The workflow performs compilation and size checks before making a firmware artifact available. Physical testing remains necessary afterward.
+Both conversations run on Meshtastic. Other radios use normal compatible Meshtastic firmware and do not need this theme. Generic raw-LoRa devices do not automatically share this protocol.
 
-## Online build
+## Controls
 
-Create a new private GitHub repository with a README, upload this folder's contents (including `.github`) at the repository root, and run **Actions → Build SideLink for Cardputer ADV → Run workflow**. The workflow builds automatically when source or build files change on main, and can also be run manually. It has read-only repository permissions. It downloads the exact original project and recursively fetches its pinned engine, applies the checked custom renderer, builds production firmware, checks sizes and uploads an artifact. It does not publish a release, modify upstream, flash a device or use the original project's lab/publishing workflows.
+| Action | Control |
+|---|---|
+| Switch chats / known nodes | Tab |
+| Find a known node | Start typing its name from Chats |
+| Move in lists | Arrow-marked keys: `;` up, `.` down, `,` left, `/` right |
+| Arrow functions while typing | Hold Fn with the arrow-marked key |
+| Open conversation / send typed message | Enter |
+| Return | Top-left Esc/backtick key |
+| Settings | Hold top-left Esc/backtick key |
 
-Download the artifact **SideLink-Cardputer-ADV-Firmware** only after the workflow succeeds. Inside it, `SideLink-Cardputer-ADV-merged.bin` is the full image for address `0x0`. The Unicode font is included. The artifact also includes build provenance, checksums, license, custom sources and flashing instructions. If the workflow fails, do not substitute the original project's stock binaries; retain the failed step's log for diagnosis.
+Follow each screen's footer hints. Controls remain those of Meshtastic ADV, rather than the old standalone SideLink sketch. No voice notes or internet radio are included.
 
-## Local build (optional, for an existing development setup)
+## First hardware checks
 
-Requires Git with recursive submodules, Python 3.11, a C++17 compiler, Bash/Perl, and the pinned dependencies. Build in a clean directory next to this kit:
+1. Check the keyboard, settings and typing area.
+2. Exchange a public-channel message and reply with a second compatible node.
+3. After keys are exchanged, exchange an encrypted DM and check its encryption status in the official app.
+4. Reboot and check configuration/history persistence.
 
-```bash
-git clone https://github.com/anton-vinogradov/meshtastic-adv.git upstream
-git -C upstream checkout 18f720adf18ce355b9dc2260b7364b63b8339e5f
-git -C upstream submodule update --init --recursive
-python3 scripts/apply_sidelink.py --root upstream
-python3 scripts/check_sidelink.py --root upstream --original upstream/.sidelink-original-ui.cpp
-bash upstream/scripts/test-host.sh
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install --require-hashes --no-deps -r upstream/requirements/pip.txt
-python -m pip install --require-hashes -r upstream/hil/requirements.txt
-python -m pip install --require-hashes --no-deps -r upstream/requirements/platformio.txt
-(cd upstream && GITHUB_REF_NAME=v0.1.0-sidelink python scripts/hil.py build-release)
-python upstream/scripts/check-size.py upstream/firmware/.pio/build/m5stack-cardputer-adv-advui
-python scripts/package_sidelink.py --root upstream --out dist
-```
+An empty inbox with no compatible traffic in range is possible. A public-channel relay acknowledgement means a neighbour repeated the packet; it does not mean everyone received or read it.
 
-Do not rerun the apply script on an already customized tree; it deliberately rejects mismatched input. Start again from the clean pinned source if needed.
+## Build details
 
-## Upstream and license
+- Custom version: **v0.1.0-sidelink**.
+- Base UI: Meshtastic ADV **1.1.2**, commit `18f720adf18ce355b9dc2260b7364b63b8339e5f`.
+- Engine: Meshtastic **2.7.26**, commit `54e0d8d0ab2ff56b3a9ce967e53f79e49af560fb`.
+- The packet send/receive, reactions and keyboard-handler functions match upstream exactly. The old SideLink AES/key code is not used.
+- The existing 8-bit framebuffer remains in place to preserve memory for the radio and encryption.
+- Passed budgets: application **2,210,192 / 3,000,000 bytes**; static DRAM **179,588 / 188,416 bytes**; IRAM **93,818 / 105,000 bytes**. These are configured regression budgets, not total chip capacities.
+- Merged image SHA-256: `60fb44e3c994f04dc4a5c63e74e4b69d4754b45f930b380c1f87c7e64fd24e7a`.
+- Firmware source commit: `6087ddfc8c18b9d4cd644aa763f905ce7a31d175`.
 
-- Meshtastic ADV: https://github.com/anton-vinogradov/meshtastic-adv
-- Meshtastic engine: https://github.com/meshtastic/firmware (the recursive checkout pins the engine and dependencies)
-- GPL-3.0; see LICENSE. Original attribution remains in the upstream source. This is an unofficial customization, not an official Meshtastic or M5Stack release.
+Source/build-file changes on main start a new build. You can also use **Actions → Build SideLink for Cardputer ADV → Run workflow**. The build compiles production firmware, checks memory limits and uploads an artifact; it does not flash a device or publish a release.
+
+## Source and license
+
+Based on [Meshtastic ADV](https://github.com/anton-vinogradov/meshtastic-adv) and its pinned [Meshtastic engine](https://github.com/meshtastic/firmware). GPL-3.0; see LICENSE. This is an unofficial customization, not an official Meshtastic or M5Stack release.

@@ -18,11 +18,16 @@ LOCAL LIMITATION
 Leak detection was disabled for host sanitizer execution because this environment
 runs under ptrace. Address and undefined-behavior sanitizers remained enabled.
 
+COMPLETED ONLINE
+- Production ESP32-S3 cross-compilation: success.
+- Application, static DRAM and IRAM budgets: passed.
+- Workflow run 46340713232: success.
+- Downloaded archive digest, ZIP integrity, source hashes and firmware digest verified.
+
 NOT COMPLETED
-- ESP32-S3 cross-compilation and linker memory-budget checks.
-- Successful online workflow run.
 - Physical Cardputer, keyboard, screen, LoRa, encrypted-DM or RF testing.
 
-The local GitHub dependency fetch returned HTTP 403. PlatformIO and the upstream
-engine/compiler dependencies are not present here. No custom flashable binary
-is included. The original stock binaries are intentionally excluded.
+The initial local dependency download was blocked. GitHub Actions subsequently
+compiled the custom firmware successfully. The source package itself contains
+no binaries; download the compiled artifact from the successful workflow run.
+The original stock binaries were not repackaged as custom firmware.
