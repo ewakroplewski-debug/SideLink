@@ -3881,7 +3881,11 @@ void AdvUI::drawGps()
             g->setCursor(5, 86); g->printf("Alt   %ld m  (GNSS)", (long)p.altitude);
             // This pinned GPS driver stores reader.speed.kmph() here, rather
             // than the protobuf's documented wire units. Label its real units.
-            g->setCursor(5, 101); g->printf("Speed %lu km/h (GNSS)", (unsigned long)p.ground_speed);
+            g->setCursor(5, 101);
+            const uint32_t now = getTime(false);
+            if (validStoredEpoch(p.timestamp) && now >= p.timestamp)
+                g->printf("Age %lus | %lu km/h", (unsigned long)(now - p.timestamp), (unsigned long)p.ground_speed);
+            else g->printf("Speed %lu km/h | time unknown", (unsigned long)p.ground_speed);
         } else {
             g->setCursor(5, 61); g->print("Coordinates: --  (no live fix)");
             g->setTextColor(sidelink::Dim);
@@ -3925,14 +3929,14 @@ void AdvUI::drawBluetooth()
     g->fillScreen(sidelink::Background); g->setFont(&lgfx::fonts::Font0);
     sidelink::window(g, "BLUETOOTH", 7);
     g->setTextColor(sidelink::Cyan); g->setCursor(5, 26);
-    g->print(g_radioCompanion ? "COMPANION LINK MODE" : config.bluetooth.enabled ? "PHONE BLUETOOTH ENABLED" : "PHONE BLUETOOTH DISABLED");
+    g->print(g_radioCompanion ? "COMPANION LINK MODE" : config.network.wifi_enabled ? "PHONE BLE PAUSED BY WI-FI" : config.bluetooth.enabled ? "PHONE BLUETOOTH ENABLED" : "PHONE BLUETOOTH DISABLED");
     g->setTextColor(sidelink::Text); g->setCursor(5, 44);
     g->print("Pair from the Meshtastic phone app.");
     g->setCursor(5, 60); g->print("The pairing PIN appears here.");
     g->setTextColor(sidelink::Dim);
     g->setCursor(5, 79); g->print("Wi-Fi and phone BLE share resources.");
     g->setCursor(5, 95); g->print("Enabling BLE turns Wi-Fi off + reboots.");
-    drawFooter(g, g_radioCompanion ? "ENTER radio settings  ESC home" : config.bluetooth.enabled ?
+    drawFooter(g, g_radioCompanion ? "ENTER radio settings  ESC home" : (config.bluetooth.enabled && !config.network.wifi_enabled) ?
                "ENTER disable BLE + reboot  ESC home" : "ENTER enable BLE + reboot  ESC home");
     if (haveCanvas) pushFrame();
 }
@@ -4008,7 +4012,10 @@ bool AdvUI::handleSideLinkKey(unsigned char c)
             if (g_radioCompanion) openSetting(14);
             else {
                 sidelinkRadioStop();
-                config.bluetooth.enabled = !config.bluetooth.enabled;
+                // The configured BLE flag can stay true while Wi-Fi pauses the
+                // BLE stack. In that case Enter must switch back to BLE, not
+                // accidentally disable the already paused flag.
+                config.bluetooth.enabled = config.network.wifi_enabled || !config.bluetooth.enabled;
                 config.has_bluetooth = true;
                 if (config.bluetooth.enabled) { config.network.wifi_enabled = false; config.has_network = true; }
                 if (nodeDB) nodeDB->saveToDisk(SEGMENT_CONFIG);
