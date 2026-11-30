@@ -62,17 +62,17 @@ def main():
     output.write_bytes(image)
     digest = hashlib.sha256(image).hexdigest()
     (a.out/'SHA256SUMS.txt').write_text(digest+'  '+output.name+'\n')
-    info = {'custom_version':'v0.1.0-sidelink','upstream_ui_commit':commit(a.root),
+    info = {'custom_version':'v0.2.0-sidelink','upstream_ui_commit':commit(a.root),
             'engine_commit':commit(a.root/'firmware'),'environment':BUILD_ENV,
             'image_sha256':digest,'image_size':len(image),'flash_offset':'0x0',
             'hardware_tested':False,'status':'Compiled custom build; hardware/RF checks still required',
             'source_sha256':{p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in
-                             [a.root/'overlay/src/advui/AdvUI.cpp',a.root/'overlay/src/advui/SideLinkTheme.h']}}
+                             sorted((a.root/'overlay/src/advui').glob('SideLink*')) + [a.root/'overlay/src/advui/AdvUI.cpp',a.root/'overlay/src/advui/AdvUI.h']}}
     (a.out/'BUILD_INFO.json').write_text(json.dumps(info,indent=2)+'\n')
     shutil.copy2(a.root/'LICENSE',a.out/'LICENSE')
     src = a.out/'custom-source'
     src.mkdir(exist_ok=True)
-    for name in ('AdvUI.cpp','SideLinkTheme.h'):
+    for name in ('AdvUI.cpp','AdvUI.h','SideLinkTheme.h','SideLinkRadio.h','SideLinkRadio.cpp'):
         shutil.copy2(a.root/'overlay/src/advui'/name,src/name)
     (a.out/'READ_BEFORE_FLASHING.txt').write_text('''SideLink for Cardputer ADV + Cap LoRa-1262
 CUSTOM BUILD: compiled, but not tested on physical hardware.
@@ -104,7 +104,13 @@ Direct-message encryption, public-key exchange and routing are handled by the
 embedded Meshtastic engine, not the old SideLink AES code.
 Wait for a recipient's key; a known node is not proof of a current route.
 A channel checkmark means a relay was heard, not that every person read it.
-No voice-note or internet-radio feature is included in this customization.
+This build starts on a two-page retro home menu. Use TAB to change pages,
+1-6 to open an app, and ESC to return. It includes GPS, local status, Wi-Fi,
+MQTT and Bluetooth pages, a stopwatch, and experimental Wi-Fi MP3 radio.
+Radio: configure Wi-Fi, select a station with left/right, ENTER play/stop,
+=/- volume. Leaving the radio stops playback and frees its buffers.
+Wi-Fi and phone Bluetooth follow Meshtastic's mutually exclusive setup.
+No hardware FM or voice-note feature is included. GPS/radio need physical testing.
 
 For validation: send a channel message to a compatible second node, receive
 its reply, then test a DM with keys exchanged and verify the private lock

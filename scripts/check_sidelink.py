@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile/exercise actual theme helpers and prove send/key-handler code is unchanged."""
+"""Compile/exercise actual theme helpers and prove packet handlers are unchanged."""
 from pathlib import Path
 import argparse
 import os
@@ -33,7 +33,7 @@ def main():
     original = a.original.read_text()
     for signature in ('static SendResult sendTextPacket(', 'SendFailure AdvUI::sendMessage(',
                       'SendFailure AdvUI::sendChannel(', 'SendFailure AdvUI::sendReaction(',
-                      'bool AdvUI::handleFromRadio(', 'void AdvUI::handleKey('):
+                      'bool AdvUI::handleFromRadio('):
         if body(source, signature) != body(original, signature):
             raise SystemExit('Unexpected messaging/input change: ' + signature)
     cpp = r'''
@@ -47,6 +47,12 @@ struct Graphics {
     std::vector<Call> fills, edges;
     void fillRoundRect(int x,int y,int w,int h,int,uint16_t c) { fills.push_back({x,y,w,h,c}); }
     void drawRoundRect(int x,int y,int w,int h,int,uint16_t c) { edges.push_back({x,y,w,h,c}); }
+    void fillRect(int x,int y,int w,int h,uint16_t) { assert(x>=0 && y>=0 && x+w<=240 && y+h<=135); }
+    void setTextSize(int) {}
+    void setTextColor(uint16_t) {}
+    void setCursor(int,int) {}
+    void print(const char*) {}
+    void drawFastHLine(int,int,int,uint16_t) {}
 };
 constexpr unsigned rgb332(uint16_t v) {
     return ((v >> 8) & 0xe0) | ((v >> 6) & 0x1c) | ((v >> 3) & 3);
@@ -75,6 +81,19 @@ int main() {
     assert(wrapWidth(false,false)==216);
     assert(wrapWidth(true,true)<wrapWidth(true,false));
     assert(bubbleGeometry(true,20,0,0).height==1);
+    for (int i=0;i<12;++i) {
+        assert(homeInput(i,13).launch==i);
+        assert(homeInput(i,9).selection==(i+6)%12);
+        assert(homeInput(i,0xb7).selection==(i+1)%12);
+        assert(homeInput(i,0xb4).selection==(i+11)%12);
+        assert(homeInput(i,0xb5).selection==(i+9)%12);
+        assert(homeInput(i,0xb6).selection==(i+3)%12);
+        assert(homeInput(i,'1').launch==(i/6)*6);
+        assert(homeInput(i,'6').launch==(i/6)*6+5);
+        Graphics g; icon(&g,i,10,10,Text); window(&g,"TEST",i);
+    }
+    assert(homeInput(0,'h').launch==11);
+    assert(homeInput(0,'n').search);
 }
 '''
     with tempfile.TemporaryDirectory() as tmp:
@@ -85,7 +104,7 @@ int main() {
                         '-fsanitize=address,undefined','-fno-omit-frame-pointer','-I',str(theme),str(f),'-o',str(exe)],check=True)
         subprocess.run([str(exe)],check=True)
     print('SideLink theme rendering/geometry/8-bit palette checks passed.')
-    print('Packet send, receive, reactions, and keyboard handlers match upstream exactly.')
+    print('Packet send, receive, and reaction handlers match upstream exactly.')
 
 
 if __name__ == '__main__':
